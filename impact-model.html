@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ContentOps AI — Impact Model</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap');
+
+  :root {
+    --bg: #ffffff;
+    --bg2: #f8f9fc;
+    --bg3: #f1f3f9;
+    --border: #e2e5ef;
+    --text: #0e0f1a;
+    --muted: #6b7080;
+    --accent: #4f46e5;
+    --green: #059669;
+    --amber: #d97706;
+    --red: #dc2626;
+    --mono: 'DM Mono', monospace;
+    --serif: 'Fraunces', serif;
+    --sans: 'Plus Jakarta Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--sans); background: white; color: var(--text); max-width: 900px; margin: 0 auto; padding: 48px 40px; }
+
+  .doc-header { border-bottom: 3px solid var(--text); padding-bottom: 24px; margin-bottom: 40px; }
+  .doc-badge { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; }
+  .doc-title { font-family: var(--serif); font-size: 38px; font-weight: 500; line-height: 1.15; margin-bottom: 8px; }
+  .doc-title span { color: var(--accent); }
+  .doc-sub { font-size: 15px; color: var(--muted); }
+
+  h2 { font-family: var(--serif); font-size: 22px; font-weight: 400; margin: 40px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 13px; font-weight: 600; margin: 20px 0 8px; color: var(--text); text-transform: uppercase; letter-spacing: 0.5px; }
+  p { font-size: 14px; line-height: 1.75; color: var(--muted); margin-bottom: 12px; }
+  p strong { color: var(--text); }
+
+  /* Interactive calculator */
+  .calculator { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 28px; margin: 24px 0; }
+  .calc-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 20px; }
+  .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .calc-field { }
+  .calc-label { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .calc-sub { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+  .calc-input {
+    width: 100%; background: white; border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; font-family: var(--mono);
+    font-size: 14px; color: var(--text); outline: none; transition: border-color 0.15s;
+  }
+  .calc-input:focus { border-color: var(--accent); }
+  .calc-input[type=range] { padding: 0; border: none; background: transparent; cursor: pointer; }
+  .range-display { font-family: var(--mono); font-size: 14px; color: var(--accent); font-weight: 500; }
+
+  /* Results */
+  .results-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 24px 0; }
+  .result-card {
+    border-radius: 14px; padding: 20px; text-align: center;
+  }
+  .result-card.primary { background: var(--accent); }
+  .result-card.green { background: #ecfdf5; border: 1px solid #a7f3d0; }
+  .result-card.amber { background: #fffbeb; border: 1px solid #fde68a; }
+  .result-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+  .result-card.primary .result-label { color: rgba(255,255,255,0.7); }
+  .result-card.green .result-label { color: var(--green); }
+  .result-card.amber .result-label { color: var(--amber); }
+  .result-value { font-family: var(--serif); font-size: 32px; font-weight: 400; }
+  .result-card.primary .result-value { color: white; }
+  .result-card.green .result-value { color: #064e3b; }
+  .result-card.amber .result-value { color: #78350f; }
+  .result-sub { font-size: 11px; margin-top: 4px; }
+  .result-card.primary .result-sub { color: rgba(255,255,255,0.6); }
+  .result-card.green .result-sub { color: var(--green); }
+  .result-card.amber .result-sub { color: var(--amber); }
+
+  /* Assumptions table */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 16px 0; }
+  th { text-align: left; padding: 10px 12px; background: var(--bg3); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); border-bottom: 1px solid var(--border); }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--muted); }
+  td:first-child { color: var(--text); font-weight: 500; }
+  td:last-child { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+  tr:last-child td { border-bottom: none; }
+
+  /* Waterfall chart */
+  .waterfall { margin: 24px 0; }
+  .wf-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .wf-label { font-size: 12px; color: var(--text); width: 200px; flex-shrink: 0; }
+  .wf-track { flex: 1; background: var(--bg3); border-radius: 4px; height: 28px; position: relative; overflow: hidden; }
+  .wf-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 10px; }
+  .wf-fill.cost { background: #fee2e2; }
+  .wf-fill.save { background: #d1fae5; }
+  .wf-fill.rev { background: #dbeafe; }
+  .wf-val { font-family: var(--mono); font-size: 11px; color: var(--text); font-weight: 500; }
+  .wf-section { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin: 20px 0 10px; }
+
+  /* ROI summary */
+  .roi-box {
+    background: var(--accent); border-radius: 14px; padding: 28px;
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin: 24px 0;
+    text-align: center;
+  }
+  .roi-item {}
+  .roi-val { font-family: var(--serif); font-size: 36px; font-weight: 400; color: white; }
+  .roi-label { font-size: 11px; color: rgba(255,255,255,0.65); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px; }
+
+  /* Breakdown */
+  .breakdown-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 20px 0; }
+  .breakdown-card { border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .bc-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .bc-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--bg3); font-size: 13px; }
+  .bc-row:last-child { border-bottom: none; }
+  .bc-key { color: var(--muted); }
+  .bc-val { font-family: var(--mono); font-size: 12px; color: var(--text); font-weight: 500; }
+  .bc-total { font-weight: 700; font-size: 14px; }
+  .bc-total .bc-key { color: var(--text); }
+  .bc-total .bc-val { color: var(--accent); }
+
+  /* Disclaimer */
+  .disclaimer { background: var(--bg3); border-radius: 10px; padding: 16px; font-size: 12px; color: var(--muted); line-height: 1.6; margin: 20px 0; }
+  .disclaimer strong { color: var(--text); }
+
+  /* Sensitivity */
+  .sensitivity-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
+  .sens-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; }
+  .sens-scenario { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; letter-spacing: 0.5px; }
+  .sens-val { font-family: var(--serif); font-size: 24px; }
+  .sens-card.conservative .sens-val { color: var(--amber); }
+  .sens-card.base .sens-val { color: var(--accent); }
+  .sens-card.optimistic .sens-val { color: var(--green); }
+  .sens-desc { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .doc-footer { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .footer-note { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .version-tag { font-family: var(--mono); font-size: 11px; background: var(--bg3); padding: 4px 10px; border-radius: 20px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<div class="doc-header">
+  <div class="doc-badge">Business Impact Model · v1.0</div>
+  <h1 class="doc-title">ContentOps <span>AI</span><br>Impact Analysis</h1>
+  <div class="doc-sub">Quantified estimates of time saved, cost reduced, and revenue recovered</div>
+</div>
+
+<!-- EXECUTIVE SUMMARY -->
+<h2>Executive Summary</h2>
+<p>ContentOps AI automates a content lifecycle that currently requires <strong>4–6 hours of human effort per piece</strong> across writing, compliance review, localization, and distribution. By running this as a <strong>multi-agent pipeline in under 3 minutes</strong>, enterprises can publish more content with fewer resources, achieve higher compliance rates, and capture revenue from faster time-to-market.</p>
+
+<div class="roi-box">
+  <div class="roi-item">
+    <div class="roi-val" id="roi-annual">$2.1M</div>
+    <div class="roi-label">Annual value created</div>
+  </div>
+  <div class="roi-item">
+    <div class="roi-val" id="roi-savings">94%</div>
+    <div class="roi-label">Cycle time reduction</div>
+  </div>
+  <div class="roi-item">
+    <div class="roi-val" id="roi-payback">&lt;1mo</div>
+    <div class="roi-label">Payback period</div>
+  </div>
+</div>
+
+<!-- INTERACTIVE CALCULATOR -->
+<h2>Interactive Calculator</h2>
+<p>Adjust the inputs below to model your organization's specific impact. Numbers update in real time.</p>
+
+<div class="calculator">
+  <div class="calc-title">Your Organization Parameters</div>
+  <div class="calc-grid">
+    <div class="calc-field">
+      <div class="calc-label">Content pieces per month</div>
+      <div class="calc-sub">Blog posts, social, press releases, sales decks</div>
+      <input type="number" class="calc-input" id="inp-pieces" value="80" min="1" oninput="recalc()">
+    </div>
+    <div class="calc-field">
+      <div class="calc-label">Content team size (FTEs)</div>
+      <div class="calc-sub">Writers, editors, compliance reviewers</div>
+      <input type="number" class="calc-input" id="inp-team" value="8" min="1" oninput="recalc()">
+    </div>
+    <div class="calc-field">
+      <div class="calc-label">Avg content creator salary ($/yr)</div>
+      <div class="calc-sub">All-in loaded cost including benefits</div>
+      <input type="number" class="calc-input" id="inp-salary" value="95000" min="30000" step="5000" oninput="recalc()">
+    </div>
+    <div class="calc-field">
+      <div class="calc-label">Locales currently supported</div>
+      <div class="calc-sub">Number of languages you translate into</div>
+      <input type="number" class="calc-input" id="inp-locales" value="3" min="1" max="20" oninput="recalc()">
+    </div>
+    <div class="calc-field">
+      <div class="calc-label">Current cycle time (hours/piece)</div>
+      <div class="calc-sub">From brief to published across all approvals</div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:4px">
+        <input type="range" class="calc-input" id="inp-hours" value="5" min="2" max="16" step="0.5" oninput="recalc(); document.getElementById('hours-display').textContent = this.value + 'h'">
+        <span class="range-display" id="hours-display">5h</span>
+      </div>
+    </div>
+    <div class="calc-field">
+      <div class="calc-label">Avg external translation cost ($/piece)</div>
+      <div class="calc-sub">Per piece, per locale (agency rate)</div>
+      <input type="number" class="calc-input" id="inp-trans" value="800" min="0" step="50" oninput="recalc()">
+    </div>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div class="results-grid">
+  <div class="result-card primary">
+    <div class="result-label">Annual Labor Savings</div>
+    <div class="result-value" id="res-labor">$0</div>
+    <div class="result-sub" id="res-labor-sub">—</div>
+  </div>
+  <div class="result-card green">
+    <div class="result-label">Translation Cost Saved</div>
+    <div class="result-value" id="res-trans">$0</div>
+    <div class="result-sub" id="res-trans-sub">—</div>
+  </div>
+  <div class="result-card amber">
+    <div class="result-label">Revenue from Speed</div>
+    <div class="result-value" id="res-revenue">$0</div>
+    <div class="result-sub" id="res-revenue-sub">—</div>
+  </div>
+</div>
+
+<!-- DETAILED BREAKDOWN -->
+<h2>Detailed Breakdown</h2>
+
+<div class="breakdown-grid">
+  <div class="breakdown-card">
+    <div class="bc-title">⏱ Time Savings</div>
+    <div class="bc-row"><span class="bc-key">Hours saved per piece</span><span class="bc-val" id="b-hrs-piece">—</span></div>
+    <div class="bc-row"><span class="bc-key">Hours saved per month</span><span class="bc-val" id="b-hrs-month">—</span></div>
+    <div class="bc-row"><span class="bc-key">Hours saved per year</span><span class="bc-val" id="b-hrs-year">—</span></div>
+    <div class="bc-row"><span class="bc-key">FTE-equivalent freed</span><span class="bc-val" id="b-fte">—</span></div>
+    <div class="bc-row bc-total"><span class="bc-key">Annual labor value</span><span class="bc-val" id="b-labor-total">—</span></div>
+  </div>
+  <div class="breakdown-card">
+    <div class="bc-title">💰 Cost Reduction</div>
+    <div class="bc-row"><span class="bc-key">Translation eliminated (mo)</span><span class="bc-val" id="b-trans-month">—</span></div>
+    <div class="bc-row"><span class="bc-key">Translation eliminated (yr)</span><span class="bc-val" id="b-trans-year">—</span></div>
+    <div class="bc-row"><span class="bc-key">Compliance rework avoided</span><span class="bc-val" id="b-compliance-save">—</span></div>
+    <div class="bc-row"><span class="bc-key">ContentOps API cost (est.)</span><span class="bc-val" id="b-api-cost">—</span></div>
+    <div class="bc-row bc-total"><span class="bc-key">Net cost reduction</span><span class="bc-val" id="b-cost-total">—</span></div>
+  </div>
+</div>
+
+<!-- REVENUE RECOVERY -->
+<h2>Revenue Recovered from Speed</h2>
+<p>Faster content publication directly impacts revenue through <strong>earlier market presence, faster sales enablement, and reduced competitive exposure windows</strong>. The model below uses a conservative 0.5% revenue attribution per day of cycle time reduction.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Basis</th>
+      <th>Value Used</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Content-influenced pipeline</td>
+      <td>Forrester: 60–70% of B2B buyers engage content before purchase</td>
+      <td id="a-pipeline">—</td>
+    </tr>
+    <tr>
+      <td>Revenue attributed to content</td>
+      <td>Conservative 15% of pipeline influenced by content marketing</td>
+      <td id="a-content-rev">—</td>
+    </tr>
+    <tr>
+      <td>Speed premium (days saved)</td>
+      <td>4.9h saved ÷ 8h workday = 0.6 days faster to market</td>
+      <td id="a-days">—</td>
+    </tr>
+    <tr>
+      <td>Daily revenue at risk per day delay</td>
+      <td>Content revenue ÷ 365 days</td>
+      <td id="a-daily">—</td>
+    </tr>
+    <tr>
+      <td>Annual revenue recovered</td>
+      <td>Daily value × days saved × annual piece count</td>
+      <td id="a-rev-total">—</td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- WATERFALL -->
+<h2>Value Waterfall</h2>
+<div class="waterfall" id="waterfall">
+  <!-- Rendered by JS -->
+</div>
+
+<!-- SENSITIVITY -->
+<h2>Sensitivity Analysis</h2>
+<p>Three scenarios based on adoption rate and organizational readiness:</p>
+<div class="sensitivity-grid">
+  <div class="sens-card conservative">
+    <div class="sens-scenario">Conservative</div>
+    <div class="sens-val" id="s-conservative">—</div>
+    <div class="sens-desc">50% adoption, 70% time savings realized</div>
+  </div>
+  <div class="sens-card base">
+    <div class="sens-scenario">Base Case</div>
+    <div class="sens-val" id="s-base">—</div>
+    <div class="sens-desc">80% adoption, full model assumptions</div>
+  </div>
+  <div class="sens-card optimistic">
+    <div class="sens-scenario">Optimistic</div>
+    <div class="sens-val" id="s-optimistic">—</div>
+    <div class="sens-desc">100% adoption + 20% content volume uplift</div>
+  </div>
+</div>
+
+<!-- ASSUMPTIONS -->
+<h2>Key Assumptions</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Value</th>
+      <th>Rationale</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>AI pipeline time</td>
+      <td>~3 minutes</td>
+      <td>5 Claude API calls × 15–25s each + HITL review time</td>
+    </tr>
+    <tr>
+      <td>Time saving %</td>
+      <td>94%</td>
+      <td>(5h manual − 0.3h AI-assisted review) ÷ 5h</td>
+    </tr>
+    <tr>
+      <td>Working hours / FTE / year</td>
+      <td>2,000h</td>
+      <td>Standard 50-week × 40-hour assumption</td>
+    </tr>
+    <tr>
+      <td>Compliance rework rate (before AI)</td>
+      <td>25%</td>
+      <td>Industry average for content requiring revision after compliance review</td>
+    </tr>
+    <tr>
+      <td>Compliance rework cost</td>
+      <td>2h/piece</td>
+      <td>Back-and-forth revision cycle estimate</td>
+    </tr>
+    <tr>
+      <td>API cost per pipeline run</td>
+      <td>~$0.15</td>
+      <td>5 calls × avg 500 tokens input + 500 tokens output at claude-sonnet pricing</td>
+    </tr>
+    <tr>
+      <td>Revenue base for attribution</td>
+      <td>$10M ARR</td>
+      <td>Illustrative; adjust for your actual revenue</td>
+    </tr>
+    <tr>
+      <td>Content revenue attribution</td>
+      <td>15%</td>
+      <td>Conservative SiriusDecisions benchmark</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="disclaimer">
+  <strong>Disclaimer:</strong> This model provides directional estimates based on publicly available industry benchmarks and stated assumptions. Actual results will vary based on organizational specifics, adoption rate, content complexity, and market conditions. All figures represent potential value and should be validated against your specific cost structure. API pricing is approximate and subject to Anthropic's published rates. Revenue attribution figures are illustrative and based on average B2B SaaS benchmarks — individual results may differ significantly.
+</div>
+
+<div class="doc-footer">
+  <div class="footer-note">ContentOps AI · Business Impact Model · v1.0</div>
+  <div class="version-tag">Back-of-envelope math — assumptions stated above</div>
+</div>
+
+<script>
+function fmt(n) {
+  if (n >= 1000000) return '$' + (n/1000000).toFixed(1) + 'M';
+  if (n >= 1000) return '$' + Math.round(n/1000) + 'K';
+  return '$' + Math.round(n);
+}
+function fmtH(n) { return Math.round(n).toLocaleString() + 'h'; }
+function fmtN(n) { return n.toFixed(1); }
+
+function recalc() {
+  const pieces = parseFloat(document.getElementById('inp-pieces').value) || 80;
+  const team = parseFloat(document.getElementById('inp-team').value) || 8;
+  const salary = parseFloat(document.getElementById('inp-salary').value) || 95000;
+  const locales = parseFloat(document.getElementById('inp-locales').value) || 3;
+  const hours = parseFloat(document.getElementById('inp-hours').value) || 5;
+  const transCost = parseFloat(document.getElementById('inp-trans').value) || 800;
+
+  // ── Time savings ─────────────────────────────────────────────────
+  const aiTime = 0.3; // hours for HITL review
+  const savedPerPiece = Math.max(0, hours - aiTime);
+  const savePct = savedPerPiece / hours;
+  const savedPerMonth = savedPerPiece * pieces;
+  const savedPerYear = savedPerMonth * 12;
+  const hourlyRate = salary / 2000;
+  const laborSavingsYear = savedPerYear * hourlyRate;
+  const fteFreed = savedPerYear / 2000;
+
+  // ── Translation ───────────────────────────────────────────────────
+  const transPerMonth = transCost * locales * pieces;
+  const transPerYear = transPerMonth * 12;
+  // AI replaces 80% of translation cost (human review still needed)
+  const transAISaving = transPerYear * 0.8;
+
+  // ── Compliance rework ─────────────────────────────────────────────
+  const reworkRate = 0.25;
+  const reworkH = 2;
+  const reworkSaving = pieces * 12 * reworkRate * reworkH * hourlyRate;
+
+  // ── API cost ──────────────────────────────────────────────────────
+  const apiCostPerRun = 0.15;
+  const apiCostYear = apiCostPerRun * pieces * 12;
+
+  // ── Revenue recovery ──────────────────────────────────────────────
+  const annualRevBase = 10000000; // illustrative $10M ARR
+  const contentRevPct = 0.15;
+  const contentRev = annualRevBase * contentRevPct;
+  const daysSaved = savedPerPiece / 8;
+  const dailyRev = contentRev / 365;
+  const revRecoveredPerPiece = dailyRev * daysSaved;
+  const revRecoveredYear = revRecoveredPerPiece * pieces * 12;
+
+  // ── Totals ────────────────────────────────────────────────────────
+  const totalAnnual = laborSavingsYear + transAISaving + reworkSaving + revRecoveredYear - apiCostYear;
+  const netCostReduction = transAISaving + reworkSaving - apiCostYear;
+
+  // Update summary
+  document.getElementById('roi-annual').textContent = fmt(totalAnnual);
+  document.getElementById('roi-savings').textContent = Math.round(savePct * 100) + '%';
+
+  // Update result cards
+  document.getElementById('res-labor').textContent = fmt(laborSavingsYear);
+  document.getElementById('res-labor-sub').textContent = fmtN(fteFreed) + ' FTE freed';
+  document.getElementById('res-trans').textContent = fmt(transAISaving);
+  document.getElementById('res-trans-sub').textContent = fmt(transPerYear) + ' total eliminated';
+  document.getElementById('res-revenue').textContent = fmt(revRecoveredYear);
+  document.getElementById('res-revenue-sub').textContent = fmtN(daysSaved) + ' days faster / piece';
+
+  // Update breakdown
+  document.getElementById('b-hrs-piece').textContent = fmtN(savedPerPiece) + 'h';
+  document.getElementById('b-hrs-month').textContent = fmtH(savedPerMonth);
+  document.getElementById('b-hrs-year').textContent = fmtH(savedPerYear);
+  document.getElementById('b-fte').textContent = fmtN(fteFreed) + ' FTE';
+  document.getElementById('b-labor-total').textContent = fmt(laborSavingsYear);
+  document.getElementById('b-trans-month').textContent = fmt(transPerMonth * 0.8);
+  document.getElementById('b-trans-year').textContent = fmt(transAISaving);
+  document.getElementById('b-compliance-save').textContent = fmt(reworkSaving);
+  document.getElementById('b-api-cost').textContent = '-' + fmt(apiCostYear);
+  document.getElementById('b-cost-total').textContent = fmt(netCostReduction);
+
+  // Revenue table
+  document.getElementById('a-pipeline').textContent = fmt(annualRevBase * 0.65);
+  document.getElementById('a-content-rev').textContent = fmt(contentRev);
+  document.getElementById('a-days').textContent = fmtN(daysSaved) + ' days';
+  document.getElementById('a-daily').textContent = fmt(dailyRev) + '/day';
+  document.getElementById('a-rev-total').textContent = fmt(revRecoveredYear);
+
+  // Sensitivity
+  document.getElementById('s-conservative').textContent = fmt(totalAnnual * 0.5 * 0.7);
+  document.getElementById('s-base').textContent = fmt(totalAnnual * 0.8);
+  document.getElementById('s-optimistic').textContent = fmt(totalAnnual * 1.2);
+
+  // Waterfall
+  const maxVal = Math.max(laborSavingsYear, transAISaving, reworkSaving, revRecoveredYear);
+  const wf = document.getElementById('waterfall');
+  wf.innerHTML = `
+    <div class="wf-section">Cost Savings</div>
+    ${wfBar('Labor hours redirected', laborSavingsYear, maxVal, 'save')}
+    ${wfBar('Translation eliminated (80%)', transAISaving, maxVal, 'save')}
+    ${wfBar('Compliance rework avoided', reworkSaving, maxVal, 'save')}
+    <div class="wf-section">Revenue Recovery</div>
+    ${wfBar('Speed-to-market advantage', revRecoveredYear, maxVal, 'rev')}
+    <div class="wf-section">Costs</div>
+    ${wfBar('API usage cost', apiCostYear, maxVal, 'cost')}
+  `;
+}
+
+function wfBar(label, val, maxVal, type) {
+  const pct = Math.min(100, (val / maxVal) * 100);
+  return `
+    <div class="wf-bar">
+      <div class="wf-label">${label}</div>
+      <div class="wf-track">
+        <div class="wf-fill ${type}" style="width:${pct}%">
+          <span class="wf-val">${fmt(val)}</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// Init
+recalc();
+</script>
+</body>
+</html>

@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ContentOps AI — Architecture Document</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,300;9..144,500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap');
+
+  :root {
+    --bg: #ffffff;
+    --bg2: #f8f9fc;
+    --bg3: #f1f3f9;
+    --border: #e2e5ef;
+    --text: #0e0f1a;
+    --muted: #6b7080;
+    --accent: #4f46e5;
+    --accent2: #7c3aed;
+    --green: #059669;
+    --amber: #d97706;
+    --blue: #2563eb;
+    --pink: #db2777;
+    --mono: 'DM Mono', monospace;
+    --serif: 'Fraunces', serif;
+    --sans: 'Plus Jakarta Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--sans); background: white; color: var(--text); max-width: 900px; margin: 0 auto; padding: 48px 40px; }
+
+  @media print {
+    body { padding: 24px; }
+    .no-print { display: none; }
+  }
+
+  /* Header */
+  .doc-header { border-bottom: 3px solid var(--text); padding-bottom: 24px; margin-bottom: 40px; }
+  .doc-badge { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; }
+  .doc-title { font-family: var(--serif); font-size: 38px; font-weight: 500; line-height: 1.15; margin-bottom: 8px; }
+  .doc-title span { color: var(--accent); }
+  .doc-sub { font-size: 15px; color: var(--muted); }
+  .doc-meta { display: flex; gap: 32px; margin-top: 20px; }
+  .doc-meta-item { font-size: 12px; }
+  .doc-meta-label { color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; font-size: 10px; margin-bottom: 2px; }
+  .doc-meta-val { font-weight: 600; color: var(--text); }
+
+  /* Sections */
+  h2 { font-family: var(--serif); font-size: 22px; font-weight: 400; margin: 40px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 14px; font-weight: 600; margin: 20px 0 10px; color: var(--text); text-transform: uppercase; letter-spacing: 0.5px; }
+  p { font-size: 14px; line-height: 1.75; color: var(--muted); margin-bottom: 12px; }
+  p strong { color: var(--text); }
+
+  /* Architecture diagram */
+  .arch-diagram { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 32px; margin: 24px 0; overflow: hidden; }
+
+  /* Agent cards */
+  .agents-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; margin: 24px 0; }
+  .agent-block {
+    padding: 16px 12px; border: 1px solid var(--border); text-align: center;
+    position: relative;
+  }
+  .agent-block:first-child { border-radius: 12px 0 0 12px; }
+  .agent-block:last-child { border-radius: 0 12px 12px 0; }
+  .agent-block + .agent-block { border-left: none; }
+  .agent-emoji { font-size: 24px; margin-bottom: 8px; }
+  .agent-title { font-size: 11px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .agent-role { font-size: 10px; color: var(--muted); line-height: 1.4; }
+  .agent-block.highlight { background: var(--accent); border-color: var(--accent); }
+  .agent-block.highlight .agent-title { color: white; }
+  .agent-block.highlight .agent-role { color: rgba(255,255,255,0.7); }
+
+  /* Flow arrows */
+  .flow-arrows { display: flex; align-items: center; justify-content: center; gap: 0; margin: 8px 0; }
+  .flow-step { text-align: center; flex: 1; }
+  .flow-arrow { color: var(--muted); font-size: 18px; flex-shrink: 0; }
+  .flow-label { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* Info boxes */
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0; }
+  .info-box {
+    border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+    border-left: 3px solid var(--accent);
+  }
+  .info-box.green { border-left-color: var(--green); }
+  .info-box.amber { border-left-color: var(--amber); }
+  .info-box.blue { border-left-color: var(--blue); }
+  .info-box.pink { border-left-color: var(--pink); }
+  .info-box-title { font-size: 12px; font-weight: 700; color: var(--text); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .info-box ul { list-style: none; }
+  .info-box ul li { font-size: 12px; color: var(--muted); padding: 3px 0; padding-left: 14px; position: relative; line-height: 1.5; }
+  .info-box ul li::before { content: '→'; position: absolute; left: 0; color: var(--accent); font-size: 10px; }
+
+  /* Error handling table */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 16px 0; }
+  th { text-align: left; padding: 10px 12px; background: var(--bg3); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); border-bottom: 1px solid var(--border); }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--muted); vertical-align: top; line-height: 1.5; }
+  td:first-child { color: var(--text); font-weight: 500; }
+  tr:last-child td { border-bottom: none; }
+
+  /* HITL section */
+  .hitl-flow { display: flex; flex-direction: column; gap: 12px; margin: 16px 0; }
+  .hitl-step {
+    display: flex; align-items: flex-start; gap: 14px;
+    padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px;
+  }
+  .hitl-num {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--accent); color: white;
+    font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .hitl-content { flex: 1; }
+  .hitl-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+  .hitl-desc { font-size: 12px; color: var(--muted); }
+  .hitl-gate { margin-left: auto; font-family: var(--mono); font-size: 10px; background: rgba(79,70,229,0.1); color: var(--accent); padding: 3px 8px; border-radius: 20px; white-space: nowrap; }
+
+  /* Stack diagram */
+  .stack { display: flex; flex-direction: column; gap: 2px; margin: 16px 0; }
+  .stack-layer {
+    padding: 12px 20px; border-radius: 6px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .stack-layer-name { font-size: 13px; font-weight: 600; color: var(--text); }
+  .stack-layer-items { font-size: 12px; color: var(--muted); }
+  .stack-layer.l1 { background: rgba(79,70,229,0.08); }
+  .stack-layer.l2 { background: rgba(124,58,237,0.08); }
+  .stack-layer.l3 { background: rgba(37,99,235,0.08); }
+  .stack-layer.l4 { background: rgba(5,150,105,0.08); }
+  .stack-layer.l5 { background: rgba(217,119,6,0.08); }
+
+  /* Footer */
+  .doc-footer { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .footer-note { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .version-tag { font-family: var(--mono); font-size: 11px; background: var(--bg3); padding: 4px 10px; border-radius: 20px; color: var(--muted); }
+
+  /* Big diagram SVG */
+  .arch-svg-wrap { margin: 0 -8px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="doc-header">
+  <div class="doc-badge">Architecture Document · v1.0</div>
+  <h1 class="doc-title">ContentOps <span>AI</span><br>System Architecture</h1>
+  <div class="doc-sub">Multi-agent pipeline for enterprise content lifecycle automation</div>
+  <div class="doc-meta">
+    <div class="doc-meta-item"><div class="doc-meta-label">Model</div><div class="doc-meta-val">Claude claude-sonnet-4-20250514</div></div>
+    <div class="doc-meta-item"><div class="doc-meta-label">Agents</div><div class="doc-meta-val">5 Specialized</div></div>
+    <div class="doc-meta-item"><div class="doc-meta-label">HITL Gates</div><div class="doc-meta-val">2 Approval checkpoints</div></div>
+    <div class="doc-meta-item"><div class="doc-meta-label">Locales</div><div class="doc-meta-val">EN · DE · ES · JA</div></div>
+  </div>
+</div>
+
+<!-- OVERVIEW -->
+<h2>1. System Overview</h2>
+<p>ContentOps AI is a <strong>multi-agent orchestration system</strong> that automates the full enterprise content lifecycle — from brief ingestion to multi-channel publication. The system chains five specialized Claude agents in sequence, with human-in-the-loop (HITL) approval gates at critical handoff points to ensure quality control while dramatically reducing cycle time.</p>
+<p>Each agent is a <strong>stateless Claude API call</strong> with a domain-specific system prompt and structured output contract. The orchestrator (browser-side JavaScript) manages state, inter-agent data passing, and HITL gate resolution.</p>
+
+<!-- AGENT PIPELINE -->
+<h2>2. Agent Pipeline</h2>
+
+<div class="agents-grid">
+  <div class="agent-block">
+    <div class="agent-emoji">✍️</div>
+    <div class="agent-title">1 — Drafter</div>
+    <div class="agent-role">Generates brand-aligned content from brief</div>
+  </div>
+  <div class="agent-block">
+    <div class="agent-emoji">🛡️</div>
+    <div class="agent-title">2 — Compliance</div>
+    <div class="agent-role">Brand, legal & regulatory review with JSON scoring</div>
+  </div>
+  <div class="agent-block">
+    <div class="agent-emoji">🌐</div>
+    <div class="agent-title">3 — Localizer</div>
+    <div class="agent-role">Cultural adaptation for DE · ES · JA</div>
+  </div>
+  <div class="agent-block">
+    <div class="agent-emoji">🎯</div>
+    <div class="agent-title">4 — BrandGuard</div>
+    <div class="agent-role">Final tone, terminology & SEO audit</div>
+  </div>
+  <div class="agent-block">
+    <div class="agent-emoji">📡</div>
+    <div class="agent-title">5 — Publisher</div>
+    <div class="agent-role">Multi-channel metadata & distribution</div>
+  </div>
+</div>
+
+<!-- ARCHITECTURE DIAGRAM -->
+<div class="arch-diagram">
+  <div class="doc-meta-label" style="margin-bottom:20px">Full system flow with HITL gates</div>
+  
+  <svg width="100%" viewBox="0 0 820 480" xmlns="http://www.w3.org/2000/svg" style="font-family:'Plus Jakarta Sans',sans-serif">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M2 1L8 5L2 9" fill="none" stroke="#6b7080" stroke-width="1.5" stroke-linecap="round"/>
+      </marker>
+      <marker id="arr-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M2 1L8 5L2 9" fill="none" stroke="#4f46e5" stroke-width="1.5" stroke-linecap="round"/>
+      </marker>
+      <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M2 1L8 5L2 9" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-linecap="round"/>
+      </marker>
+    </defs>
+
+    <!-- Background lanes -->
+    <rect x="10" y="200" width="800" height="60" fill="#f8f9fc" rx="6"/>
+    <text x="18" y="234" font-size="9" fill="#9ca3af" font-weight="600" letter-spacing="0.8">AGENT LAYER</text>
+
+    <!-- Input -->
+    <rect x="20" y="60" width="120" height="56" rx="10" fill="#f1f3f9" stroke="#e2e5ef" stroke-width="1"/>
+    <text x="80" y="84" text-anchor="middle" font-size="11" fill="#0e0f1a" font-weight="600">Content Brief</text>
+    <text x="80" y="100" text-anchor="middle" font-size="10" fill="#6b7080">+ config params</text>
+
+    <!-- Orchestrator -->
+    <rect x="20" y="158" width="120" height="36" rx="8" fill="#4f46e5" />
+    <text x="80" y="180" text-anchor="middle" font-size="11" fill="white" font-weight="600">Orchestrator</text>
+    <text x="80" y="193" text-anchor="middle" font-size="9" fill="rgba(255,255,255,0.7)">JS state manager</text>
+
+    <!-- Arrow brief to orchestrator -->
+    <line x1="80" y1="116" x2="80" y2="156" stroke="#6b7080" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <!-- Agent boxes -->
+    <!-- Drafter -->
+    <rect x="160" y="208" width="110" height="44" rx="8" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1"/>
+    <text x="215" y="228" text-anchor="middle" font-size="11" fill="#3730a3" font-weight="600">Drafter</text>
+    <text x="215" y="242" text-anchor="middle" font-size="9" fill="#6366f1">Claude API ×1</text>
+
+    <!-- Compliance -->
+    <rect x="300" y="208" width="110" height="44" rx="8" fill="#fefce8" stroke="#fde68a" stroke-width="1"/>
+    <text x="355" y="228" text-anchor="middle" font-size="11" fill="#92400e" font-weight="600">Compliance</text>
+    <text x="355" y="242" text-anchor="middle" font-size="9" fill="#d97706">JSON output</text>
+
+    <!-- Localizer -->
+    <rect x="440" y="208" width="110" height="44" rx="8" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1"/>
+    <text x="495" y="228" text-anchor="middle" font-size="11" fill="#064e3b" font-weight="600">Localizer</text>
+    <text x="495" y="242" text-anchor="middle" font-size="9" fill="#059669">DE · ES · JA</text>
+
+    <!-- BrandGuard -->
+    <rect x="580" y="208" width="110" height="44" rx="8" fill="#fdf4ff" stroke="#e9d5ff" stroke-width="1"/>
+    <text x="635" y="228" text-anchor="middle" font-size="11" fill="#581c87" font-weight="600">BrandGuard</text>
+    <text x="635" y="242" text-anchor="middle" font-size="9" fill="#7c3aed">Audit + score</text>
+
+    <!-- Publisher -->
+    <rect x="720" y="208" width="90" height="44" rx="8" fill="#fff7ed" stroke="#fed7aa" stroke-width="1"/>
+    <text x="765" y="228" text-anchor="middle" font-size="11" fill="#7c2d12" font-weight="600">Publisher</text>
+    <text x="765" y="242" text-anchor="middle" font-size="9" fill="#ea580c">4 channels</text>
+
+    <!-- Orchestrator to Drafter -->
+    <path d="M140 176 L215 176 L215 208" fill="none" stroke="#4f46e5" stroke-width="1.5" marker-end="url(#arr-accent)" stroke-dasharray="4 3"/>
+
+    <!-- Agent to agent arrows -->
+    <line x1="270" y1="230" x2="298" y2="230" stroke="#6b7080" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="410" y1="230" x2="438" y2="230" stroke="#6b7080" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="550" y1="230" x2="578" y2="230" stroke="#6b7080" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="690" y1="230" x2="718" y2="230" stroke="#6b7080" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <!-- HITL Gate 1 (after Drafter) -->
+    <rect x="272" y="288" width="84" height="34" rx="17" fill="#fbbf24" stroke="#f59e0b" stroke-width="1"/>
+    <text x="314" y="307" text-anchor="middle" font-size="10" fill="#451a03" font-weight="700">⏸ GATE 1</text>
+    <line x1="215" y1="252" x2="215" y2="274" stroke="#fbbf24" stroke-width="1.5"/>
+    <line x1="215" y1="274" x2="314" y2="274" stroke="#fbbf24" stroke-width="1.5"/>
+    <line x1="314" y1="274" x2="314" y2="288" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arr)"/>
+    <text x="314" y="334" text-anchor="middle" font-size="9" fill="#6b7080">Draft review</text>
+
+    <!-- HITL Gate 2 (after Compliance) -->
+    <rect x="412" y="288" width="84" height="34" rx="17" fill="#fbbf24" stroke="#f59e0b" stroke-width="1"/>
+    <text x="454" y="307" text-anchor="middle" font-size="10" fill="#451a03" font-weight="700">⏸ GATE 2</text>
+    <line x1="355" y1="252" x2="355" y2="274" stroke="#fbbf24" stroke-width="1.5"/>
+    <line x1="355" y1="274" x2="454" y2="274" stroke="#fbbf24" stroke-width="1.5"/>
+    <line x1="454" y1="274" x2="454" y2="288" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arr)"/>
+    <text x="454" y="334" text-anchor="middle" font-size="9" fill="#6b7080">Compliance review</text>
+
+    <!-- Approve flows (dashed back to orchestrator) -->
+    <text x="314" y="356" text-anchor="middle" font-size="9" fill="#059669" font-weight="600">✓ Approve</text>
+    <text x="454" y="356" text-anchor="middle" font-size="9" fill="#059669" font-weight="600">✓ Approve</text>
+    
+    <!-- Reject flows -->
+    <text x="205" y="356" text-anchor="middle" font-size="9" fill="#dc2626">✗ Reject →</text>
+    <text x="345" y="356" text-anchor="middle" font-size="9" fill="#dc2626">✗ Reject →</text>
+    <text x="174" y="356" text-anchor="end" font-size="9" fill="#dc2626">halt</text>
+
+    <!-- Output channels -->
+    <rect x="680" y="320" width="130" height="130" rx="10" fill="#f8f9fc" stroke="#e2e5ef" stroke-width="1"/>
+    <text x="745" y="342" text-anchor="middle" font-size="10" fill="#6b7080" font-weight="600">CHANNELS</text>
+    <text x="745" y="362" text-anchor="middle" font-size="11" fill="#0e0f1a">📝 Blog</text>
+    <text x="745" y="380" text-anchor="middle" font-size="11" fill="#0e0f1a">💼 LinkedIn</text>
+    <text x="745" y="398" text-anchor="middle" font-size="11" fill="#0e0f1a">📧 Email</text>
+    <text x="745" y="416" text-anchor="middle" font-size="11" fill="#0e0f1a">𝕏 X/Twitter</text>
+    <text x="745" y="438" text-anchor="middle" font-size="10" fill="#6b7080">+ 3 localized variants</text>
+
+    <line x1="765" y1="252" x2="765" y2="318" stroke="#6b7080" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <!-- Claude API label -->
+    <rect x="20" y="390" width="120" height="60" rx="10" fill="#f1f3f9" stroke="#e2e5ef" stroke-width="1"/>
+    <text x="80" y="414" text-anchor="middle" font-size="10" fill="#6b7080" font-weight="600">ANTHROPIC API</text>
+    <text x="80" y="430" text-anchor="middle" font-size="10" fill="#0e0f1a">claude-sonnet</text>
+    <text x="80" y="445" text-anchor="middle" font-size="9" fill="#6b7080">~5 calls / run</text>
+    <path d="M80 176 L80 390" fill="none" stroke="#c7d2fe" stroke-width="1" stroke-dasharray="3 3"/>
+  </svg>
+</div>
+
+<!-- AGENT SPECIFICATIONS -->
+<h2>3. Agent Specifications</h2>
+<div class="info-grid">
+  <div class="info-box">
+    <div class="info-box-title">✍️ Drafter Agent</div>
+    <ul>
+      <li>Input: content brief + type + voice config</li>
+      <li>Output: prose content (250–400 words)</li>
+      <li>System prompt: senior copywriter persona</li>
+      <li>Tool calls: 1 Claude API call</li>
+      <li>Error: fallback to brief-based skeleton</li>
+    </ul>
+  </div>
+  <div class="info-box amber">
+    <div class="info-box-title">🛡️ Compliance Agent</div>
+    <ul>
+      <li>Input: draft content from Drafter</li>
+      <li>Output: structured JSON with 4-dimension scoring</li>
+      <li>Checks: Brand · Legal · Regulatory · Claims</li>
+      <li>Scores 0–100 per dimension + overall</li>
+      <li>FAIL threshold triggers mandatory HITL</li>
+    </ul>
+  </div>
+  <div class="info-box blue">
+    <div class="info-box-title">🌐 Localizer Agent</div>
+    <ul>
+      <li>Input: approved English draft</li>
+      <li>Output: JSON with title + preview per locale</li>
+      <li>Locales: German · Spanish · Japanese</li>
+      <li>Cultural adaptation, not literal translation</li>
+      <li>Conditional: skipped in EN-only mode</li>
+    </ul>
+  </div>
+  <div class="info-box green">
+    <div class="info-box-title">🎯 BrandGuard Agent</div>
+    <ul>
+      <li>Input: final approved content</li>
+      <li>Output: brand + tone scores (0–100) + recs</li>
+      <li>Checks: tone · terminology · hierarchy · SEO</li>
+      <li>Outputs 3 actionable recommendations</li>
+      <li>Approve/reject flag for downstream routing</li>
+    </ul>
+  </div>
+</div>
+
+<div class="info-box pink" style="margin: 12px 0;">
+  <div class="info-box-title">📡 Publisher Agent</div>
+  <ul>
+    <li>Input: brand-approved content + content type</li>
+    <li>Output: channel-specific metadata JSON (Blog SEO · LinkedIn hook · Email subject · X/tweet)</li>
+    <li>Also generates: recommended publish time, estimated reach tier (Low/Medium/High)</li>
+    <li>Distribution: 4 channels × 4 locales = up to 16 content assets per run</li>
+  </ul>
+</div>
+
+<!-- HITL GATES -->
+<h2>4. Human-in-the-Loop Gates</h2>
+<p>Two HITL approval gates are embedded in the pipeline to preserve editorial control while automating the heavy lifting. Gates are non-blocking to the UI — the reviewer can inspect all agent outputs before deciding.</p>
+
+<div class="hitl-flow">
+  <div class="hitl-step">
+    <div class="hitl-num">1</div>
+    <div class="hitl-content">
+      <div class="hitl-title">Gate 1: Draft Review</div>
+      <div class="hitl-desc">Triggered after the Drafter agent completes. Reviewer reads the full draft and can approve (proceed to compliance) or reject (halt pipeline, re-brief). Prevents non-compliant content from consuming downstream API calls.</div>
+    </div>
+    <div class="hitl-gate">After Stage 1</div>
+  </div>
+  <div class="hitl-step">
+    <div class="hitl-num">2</div>
+    <div class="hitl-content">
+      <div class="hitl-title">Gate 2: Compliance Review</div>
+      <div class="hitl-desc">Triggered after the Compliance agent scores the content. Reviewer sees all 4 compliance dimensions with pass/warn/fail status. If any dimension is FAIL, the UI highlights the risk. Approval releases to localization and brand audit.</div>
+    </div>
+    <div class="hitl-gate">After Stage 2</div>
+  </div>
+</div>
+
+<!-- ERROR HANDLING -->
+<h2>5. Error Handling Logic</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Error Type</th>
+      <th>Detection</th>
+      <th>Handling Strategy</th>
+      <th>User Impact</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>API timeout / rate limit</td>
+      <td>HTTP 429/503 or fetch() reject</td>
+      <td>try/catch with stage-level error state; stream error message to UI</td>
+      <td>Stage shows error badge; pipeline halts cleanly</td>
+    </tr>
+    <tr>
+      <td>Invalid JSON from agent</td>
+      <td>JSON.parse() throws on regex match</td>
+      <td>Fallback to hardcoded sensible defaults with mocked data shapes</td>
+      <td>Pipeline continues; data noted as estimated</td>
+    </tr>
+    <tr>
+      <td>HITL rejection (Draft)</td>
+      <td>User clicks Reject button on Gate 1</td>
+      <td>Resolve approval promise with false; set stage to error; terminate pipeline</td>
+      <td>Clear halt message; user re-briefs and re-runs</td>
+    </tr>
+    <tr>
+      <td>HITL rejection (Compliance)</td>
+      <td>User clicks Reject button on Gate 2</td>
+      <td>Same as above — hard stop with error state</td>
+      <td>User revises draft or re-configures compliance settings</td>
+    </tr>
+    <tr>
+      <td>Compliance FAIL score</td>
+      <td>data.overall === 'FAIL'</td>
+      <td>Visual warning in compliance output; HITL gate remains but flags risk prominently</td>
+      <td>Reviewer is alerted; can still override</td>
+    </tr>
+    <tr>
+      <td>Locale JSON malformed</td>
+      <td>Parse failure on localizer output</td>
+      <td>Fallback locale previews rendered with translated placeholders</td>
+      <td>Localization shows estimated previews</td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- TECH STACK -->
+<h2>6. Technology Stack</h2>
+<div class="stack">
+  <div class="stack-layer l1">
+    <div class="stack-layer-name">AI Layer</div>
+    <div class="stack-layer-items">Anthropic API (claude-sonnet-4-20250514) · 5 agents · ~5 API calls per pipeline run</div>
+  </div>
+  <div class="stack-layer l2">
+    <div class="stack-layer-name">Orchestration</div>
+    <div class="stack-layer-items">Vanilla JavaScript · Promise chain with async/await · HITL via Promise resolver pattern</div>
+  </div>
+  <div class="stack-layer l3">
+    <div class="stack-layer-name">Frontend</div>
+    <div class="stack-layer-items">HTML5 / CSS3 · Single-file app (no build step) · Real-time stream log UI</div>
+  </div>
+  <div class="stack-layer l4">
+    <div class="stack-layer-name">Fonts / Assets</div>
+    <div class="stack-layer-items">Fraunces (serif) · Plus Jakarta Sans · DM Mono · Google Fonts CDN</div>
+  </div>
+  <div class="stack-layer l5">
+    <div class="stack-layer-name">Infrastructure</div>
+    <div class="stack-layer-items">Static file (index.html) · No backend required · Claude API key via Anthropic proxy</div>
+  </div>
+</div>
+
+<!-- AGENT COMMUNICATION -->
+<h2>7. Inter-Agent Communication</h2>
+<p>Agents communicate through <strong>structured data passing</strong> via the JavaScript orchestrator. Each agent's output is stored as a JS variable and passed as user content to the next agent's API call. No shared memory or message bus — the orchestrator owns all state.</p>
+<p>The output contracts are enforced via <strong>system prompt instructions</strong> requesting specific JSON schemas. The orchestrator validates with a regex match before JSON.parse(), falling back gracefully if the model returns prose instead of valid JSON.</p>
+
+<div class="doc-footer">
+  <div class="footer-note">ContentOps AI · Architecture Document · v1.0</div>
+  <div class="version-tag">claude-sonnet-4-20250514</div>
+</div>
+
+</body>
+</html>
